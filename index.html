@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel Econômico Brasil</title>
+<meta name="description" content="Painel atualizado de indicadores econômicos brasileiros com séries oficiais do Banco Central e IBGE.">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{--bg:#f3f6fa;--card:#fff;--ink:#172033;--muted:#64748b;--line:#e5eaf1;--blue:#155eef;--green:#07845b;--red:#c2413b;--navy:#10213b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:linear-gradient(120deg,#10213b,#173f70);color:#fff;padding:28px max(20px,calc((100% - 1240px)/2))}
+.top{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}.brand{font-size:25px;font-weight:800;letter-spacing:.2px}.sub{color:#d4e1f3;font-size:13px}.actions{display:flex;gap:9px;flex-wrap:wrap}
+button,select{border:1px solid #cbd5e1;border-radius:9px;padding:10px 13px;background:white;color:#172033;font:inherit;cursor:pointer}
+header button{background:#fff;color:#10213b;border:0;font-weight:650}.status{font-size:12px;color:#d4e1f3;margin-top:12px}
+main{max-width:1240px;margin:24px auto;padding:0 18px 40px}.section-title{font-size:18px;font-weight:750;margin:26px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:16px;box-shadow:0 2px 8px #10213b08}
+.kicker{font-size:12px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.4px}.value{font-size:27px;font-weight:800;margin:5px 0 1px;letter-spacing:-.7px}.detail{font-size:12px;color:var(--muted)}.positive{color:var(--green)}.negative{color:var(--red)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.toolbar label{font-size:13px;color:var(--muted)}
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.chart-card{min-height:330px}.chart-wrap{height:250px;position:relative}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:11px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:700;background:#f8fafc}td:first-child strong{display:block}td small{display:block;color:var(--muted);font-size:11px}
+.table-wrap{overflow:auto;border-radius:12px}.pill{display:inline-block;border-radius:99px;background:#eef4ff;color:#234b88;padding:3px 8px;font-size:11px}
+.note{font-size:12px;color:var(--muted);line-height:1.6}.foot{margin-top:22px;padding:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+.err{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;padding:12px;border-radius:10px;margin:12px 0;display:none}
+.loading{opacity:.6}.tag{display:inline-block;margin-left:6px;font-size:10px;padding:2px 6px;border-radius:5px;background:#f1f5f9;color:#475569}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.chart-grid{grid-template-columns:1fr}}
+@media(max-width:480px){.grid{grid-template-columns:1fr 1fr}.value{font-size:22px}main{padding:0 12px 30px}header{padding:22px 16px}.brand{font-size:21px}}
+</style>
+</head>
+<body>
+<header><div class="top"><div><div class="brand">Painel Econômico Brasil</div><div class="sub">Inflação • Construção • Juros • Mercado imobiliário</div></div>
+<div class="actions"><button id="refresh">↻ Atualizar dados</button><button onclick="window.print()">Imprimir / PDF</button></div></div>
+<div class="status" id="status">Conectando às fontes de dados…</div></header>
+<main>
+<div id="error" class="err"></div>
+<div class="toolbar"><label for="period">Período dos gráficos:</label><select id="period"><option value="12">Últimos 12 meses</option><option value="24">Últimos 24 meses</option><option value="60">Últimos 5 anos</option></select><span class="note">Os dados são atualizados ao abrir a página e ao clicar em “Atualizar dados”.</span></div>
+<div class="section-title">Resumo dos indicadores</div>
+<div class="grid" id="cards"><div class="card">Carregando séries…</div></div>
+<div class="section-title">Tabela completa</div>
+<div class="card table-wrap"><table><thead><tr><th>Indicador</th><th>Último mês</th><th>12 meses</th><th>No ano</th><th>Competência</th><th>Fonte / observação</th></tr></thead><tbody id="tbody"><tr><td colspan="6">Consultando fontes oficiais…</td></tr></tbody></table></div>
+<div class="section-title">Evolução mensal</div>
+<div class="chart-grid">
+ <div class="card chart-card"><div class="kicker">Inflação ao consumidor</div><div class="chart-wrap"><canvas id="chartInfl"></canvas></div></div>
+ <div class="card chart-card"><div class="kicker">Índices gerais e construção</div><div class="chart-wrap"><canvas id="chartConstr"></canvas></div></div>
+ <div class="card chart-card"><div class="kicker">Juros e remuneração</div><div class="chart-wrap"><canvas id="chartRates"></canvas></div></div>
+ <div class="card chart-card"><div class="kicker">Demais indicadores de preços</div><div class="chart-wrap"><canvas id="chartOther"></canvas></div></div>
+</div>
+<div class="section-title">Entenda os indicadores</div>
+<div class="card note">
+<b>IPCA:</b> inflação oficial; <b>INPC:</b> inflação para famílias com renda mais baixa; <b>IPCA-15:</b> prévia do IPCA; <b>IGP-M e IGP-DI:</b> índices gerais da FGV; <b>INCC:</b> custos da construção; <b>IPC-Br:</b> preços ao consumidor medidos pela FGV; <b>IPC-Fipe:</b> inflação na cidade de São Paulo; <b>TR:</b> taxa usada em aplicações e contratos específicos; <b>Selic:</b> taxa básica de juros; <b>CDI:</b> referência de renda fixa; <b>Poupança:</b> remuneração da caderneta.
+<br><br><b>Importante:</b> “12 meses” é o acumulado composto das 12 variações mensais mais recentes. “No ano” é o acumulado composto de janeiro até a última competência disponível. Para Selic e CDI, as taxas são apresentadas em base anualizada; não devem ser comparadas diretamente com inflação mensal.
+</div>
+<div class="foot">Fontes primárias: Banco Central do Brasil – Sistema Gerenciador de Séries Temporais (SGS); IBGE – SIDRA. O painel não é uma publicação oficial dessas instituições. A disponibilidade depende dos serviços públicos de dados. Indicadores sem série pública gratuita e padronizada (por exemplo, CUB, que varia por estado/sindicato, e IVAR, cuja série aberta não está integrada nesta versão) não são estimados nem preenchidos artificialmente.</div>
+</main>
+<script>
+const SGS='https://api.bcb.gov.br/dados/serie/bcdata.sgs.';
+const defs=[
+ {id:'ipca',name:'IPCA',code:433,kind:'monthly',group:'infl',unit:'% a.m.',source:'IBGE / BCB'},
+ {id:'inpc',name:'INPC',code:188,kind:'monthly',group:'infl',unit:'% a.m.',source:'IBGE / BCB'},
+ {id:'ipca15',name:'IPCA-15',code:7478,kind:'monthly',group:'infl',unit:'% a.m.',source:'IBGE / BCB'},
+ {id:'igpm',name:'IGP-M',code:189,kind:'monthly',group:'constr',unit:'% a.m.',source:'FGV / BCB'},
+ {id:'igpdi',name:'IGP-DI',code:190,kind:'monthly',group:'constr',unit:'% a.m.',source:'FGV / BCB'},
+ {id:'incc',name:'INCC (série SGS)',code:192,kind:'monthly',group:'constr',unit:'% a.m.',source:'FGV / BCB'},
+ {id:'ipcbr',name:'IPC-Br',code:191,kind:'monthly',group:'other',unit:'% a.m.',source:'FGV / BCB'},
+ {id:'tr',name:'TR',code:226,kind:'monthly',group:'other',unit:'% a.m.',source:'Banco Central'},
+ {id:'poup',name:'Poupança',code:195,kind:'monthly',group:'other',unit:'% a.m.',source:'Banco Central'},
+ {id:'selic',name:'Selic efetiva (média anualizada)',code:1178,kind:'annual',group:'rates',unit:'% a.a.',source:'Banco Central'},
+ {id:'selicmeta',name:'Selic meta',code:432,kind:'daily',group:'rates',unit:'% a.a.',source:'Banco Central'},
+ {id:'cdi',name:'CDI diário',code:12,kind:'daily',group:'rates',unit:'% a.d. (série diária)',source:'Banco Central'}
+];
+let store={},charts={};
+const fmt=v=>v==null?'—':v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+const parseDate=s=>{let [d,m,y]=s.split('/');return new Date(+y,+m-1,+d)};
+const keyDate=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const monthLabel=k=>{let [y,m]=k.split('-');return new Date(+y,+m-1,1).toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}).replace('.','')};
+const compound=a=>a.reduce((p,x)=>p*(1+x/100),1)*100-100;
+async function fetchSeries(def){
+ const end=new Date(),start=new Date();start.setFullYear(start.getFullYear()-6);
+ const d1=String(start.getDate()).padStart(2,'0')+'/'+String(start.getMonth()+1).padStart(2,'0')+'/'+start.getFullYear();
+ const d2=String(end.getDate()).padStart(2,'0')+'/'+String(end.getMonth()+1).padStart(2,'0')+'/'+end.getFullYear();
+ let url=SGS+def.code+'/dados?formato=json&dataInicial='+d1+'&dataFinal='+d2;
+ const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status+' na série '+def.code);
+ const raw=await r.json();
+ return raw.map(x=>({date:parseDate(x.data),value:Number(String(x.valor).replace(',','.'))})).filter(x=>Number.isFinite(x.value));
+}
+function monthlyFromDaily(rows,def){
+ const by={};rows.forEach(x=>{let k=keyDate(x.date);(by[k]??=[]).push(x)});
+ return Object.entries(by).map(([k,a])=>{
+   if(def.id==='selicmeta') return {key:k,value:a[a.length-1].value};
+   if(def.id==='cdi'){let factor=1; a.forEach(x=>factor*=1+x.value/100);return {key:k,value:(factor-1)*100};}
+   if(def.id==='selic'){return {key:k,value:a.reduce((s,x)=>s+x.value,0)/a.length};}
+   return {key:k,value:a[a.length-1].value};
+ }).sort((a,b)=>a.key.localeCompare(b.key));
+}
+function stats(series){
+ if(!series.length)return {};
+ const vals=series.map(x=>x.value),last=series[series.length-1],sameYear=series.filter(x=>x.key.slice(0,4)===last.key.slice(0,4));
+ return {last:last.value,key:last.key,year:compound(sameYear.map(x=>x.value)),twelve:series.length>=12?compound(vals.slice(-12)):null,previous:series.length>1?series[series.length-2].value:null};
+}
+function render(){
+ const cards=document.getElementById('cards'),tbody=document.getElementById('tbody');cards.innerHTML='';tbody.innerHTML='';
+ defs.forEach(d=>{
+  const s=store[d.id]||[],st=stats(s);if(!s.length)return;
+  const isRate=d.kind!=='monthly';
+  const unit=d.id==='cdi'?'% a.m. equivalente':d.unit;
+  let card=document.createElement('div');card.className='card';
+  card.innerHTML=`<div class="kicker">${d.name}</div><div class="value">${fmt(st.last)}</div><div class="detail">Última competência: ${monthLabel(st.key)} · ${unit}</div><div class="detail">12 meses: ${isRate?'taxa anual / diária não comparável':fmt(st.twelve)}</div>`;
+  cards.appendChild(card);
+  let tr=document.createElement('tr');
+  tr.innerHTML=`<td><strong>${d.name}</strong><small>${d.id==='incc'?'Série agregada SGS; não confundir com INCC-M/INCC-DI':d.source}</small></td><td>${fmt(st.last)}</td><td>${isRate?'—':fmt(st.twelve)}</td><td>${isRate?'—':fmt(st.year)}</td><td>${monthLabel(st.key)}</td><td>${d.source} <span class="tag">${unit}</span></td>`;
+  tbody.appendChild(tr);
+ });
+}
+function makeChart(id,ids){
+ if(charts[id])charts[id].destroy();
+ const n=Number(document.getElementById('period').value),all=ids.flatMap(k=>store[k]||[]),keys=[...new Set(all.map(x=>x.key))].sort().slice(-n);
+ const colors=['#155eef','#e87924','#07845b','#9333ea','#c2413b','#0891b2'];
+ const datasets=ids.map((k,i)=>{let d=defs.find(x=>x.id===k);return {label:d.name,data:keys.map(key=>(store[k]||[]).find(x=>x.key===key)?.value??null),borderColor:colors[i%colors.length],backgroundColor:colors[i%colors.length],borderWidth:2,pointRadius:2,tension:.25,spanGaps:true}});
+ charts[id]=new Chart(document.getElementById(id),{type:'line',data:{labels:keys.map(monthLabel),datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{y:{ticks:{callback:v=>v+'%'}},x:{ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:12}}}}});
+}
+function renderCharts(){makeChart('chartInfl',['ipca','inpc','ipca15']);makeChart('chartConstr',['igpm','igpdi','incc']);makeChart('chartRates',['selic','selicmeta','cdi']);makeChart('chartOther',['ipcbr','tr','poup']);}
+async function load(){
+ const status=document.getElementById('status'),err=document.getElementById('error'),btn=document.getElementById('refresh');
+ btn.disabled=true;status.textContent='Atualizando séries no Banco Central…';err.style.display='none';document.body.classList.add('loading');
+ const results=await Promise.allSettled(defs.map(async d=>({d,rows:await fetchSeries(d)})));
+ let ok=0,fail=[];
+ results.forEach(res=>{
+  if(res.status==='fulfilled'){
+   let {d,rows}=res.value;store[d.id]=d.kind==='monthly'?rows.map(x=>({key:keyDate(x.date),value:x.value})):monthlyFromDaily(rows,d);ok++;
+  }else fail.push(res.reason?.message||'Falha desconhecida');
+ });
+ render();renderCharts();
+ let dates=defs.map(d=>store[d.id]?.slice(-1)[0]?.key).filter(Boolean).sort();
+ status.textContent=`Atualizado em ${new Date().toLocaleString('pt-BR')} · ${ok} de ${defs.length} séries recebidas · competências disponíveis até ${dates.at(-1)?monthLabel(dates.at(-1)):'—'}`;
+ if(fail.length){err.style.display='block';err.textContent='Algumas séries não puderam ser carregadas nesta consulta. Tente novamente mais tarde. '+fail.slice(0,3).join(' | ');}
+ document.body.classList.remove('loading');btn.disabled=false;
+}
+document.getElementById('refresh').addEventListener('click',load);
+document.getElementById('period').addEventListener('change',renderCharts);
+load();
+</script>
+</body></html>
